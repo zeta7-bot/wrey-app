@@ -51,6 +51,7 @@ class SyncEngine(
             kv.setLastSyncResult("auth error")
             SyncResult.AuthError
         } catch (err: IOException) {
+            android.util.Log.w("WreySync", "io during sync", err)
             val message = err.message ?: "offline"
             val isHttp = message.startsWith("HTTP ")
             if (isHttp) {
@@ -65,9 +66,11 @@ class SyncEngine(
                 SyncResult.Offline(message)
             }
         } catch (err: Exception) {
+            android.util.Log.e("WreySync", "sync failed", err)
+            val detail = "${err.javaClass.simpleName}: ${err.message ?: "<no message>"}"
             kv.setLastSyncAt(startedAt)
-            kv.setLastSyncResult("error: ${err.message}")
-            SyncResult.Failure(err.message ?: "unknown")
+            kv.setLastSyncResult("error: $detail")
+            SyncResult.Failure(detail)
         }
     }
 
