@@ -85,14 +85,14 @@ class BridgeHost(
                 val etag = "\"${sha256Hex(bytes)}\""
                 val headers = mapOf("Access-Control-Allow-Origin" to "null", "Cache-Control" to "no-cache")
                 if (request.requestHeaders["If-None-Match"] == etag) {
-                    return WebResourceResponse(contentType.substringBefore(';'), null, 304, "Not Modified", headers, ByteArrayInputStream(ByteArray(0)))
+                    return WebResourceResponse(contentType.substringBefore(';'), "", 304, "Not Modified", headers, ByteArrayInputStream(ByteArray(0)))
                 }
-                return WebResourceResponse(contentType, null, 200, "OK", headers, ByteArrayInputStream(bytes))
+                return WebResourceResponse(contentType, "", 200, "OK", headers, ByteArrayInputStream(bytes))
             }
         }
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(webView, arrayOf(SHIM_JS), setOf(originRule))
+            WebViewCompat.addDocumentStartJavaScript(webView, SHIM_JS, setOf(originRule))
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(
