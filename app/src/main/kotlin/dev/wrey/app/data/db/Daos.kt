@@ -72,7 +72,7 @@ interface RecordDao {
     @Query("SELECT COUNT(*) FROM records WHERE moduleId = :moduleId AND deleted = 0")
     fun observeCount(moduleId: String): Flow<Int>
 
-    @Query("SELECT * FROM records WHERE dirty = 1 LIMIT 200")
+    @Query("SELECT * FROM records WHERE dirty = 1 LIMIT :limit")
     suspend fun dirtyBatch(limit: Int = 200): List<RecordEntity>
 
     @Query("SELECT COUNT(*) FROM records WHERE dirty = 1")
