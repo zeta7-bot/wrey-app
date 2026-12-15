@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.room.withTransaction
 import dev.wrey.app.R
 import dev.wrey.app.data.KeyValueStore
 import dev.wrey.app.net.NotConfiguredException
@@ -210,7 +211,7 @@ fun SettingsScreen(onBack: () -> Unit) {
 
 /** Clears records and module_kv, keeps modules and assets (spec: reset local data). */
 private suspend fun resetLocalData(app: dev.wrey.app.WreyApp) {
-    androidx.room.withTransaction(app.db) {
+    app.db.withTransaction {
         app.db.openHelper.writableDatabase.execSQL("DELETE FROM records")
         app.db.openHelper.writableDatabase.execSQL("DELETE FROM module_kv")
         app.db.openHelper.writableDatabase.execSQL(

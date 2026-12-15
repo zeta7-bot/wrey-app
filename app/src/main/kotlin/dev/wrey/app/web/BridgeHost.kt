@@ -92,16 +92,18 @@ class BridgeHost(
         }
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(webView, listOf(SHIM_JS), setOf(originRule))
+            WebViewCompat.addDocumentStartJavaScript(webView, arrayOf(SHIM_JS), setOf(originRule))
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(
                 webView,
                 "wreyBridge",
                 setOf(originRule),
-                { _, message, replyProxy ->
+                { _, message, _sourceOrigin, isMainFrame, replyProxy ->
+                    // Only main-frame module code may talk to the bridge.
+                    if (!isMainFrame) return@addWebMessageListener
                     val payload = message?.data ?: return@addWebMessageListener
-                    handleModuleMessage(moduleId, payload, replyProxy::postMessage)
+                    handleModuleMessage(moduleId, payload) { json -> replyProxy.postMessage(json) }
                 },
             )
         }
@@ -155,7 +157,12 @@ class BridgeHost(
             val key = requireString(params, "key", maxLength = 256)
             if (!params.has("value")) throw BridgeError("BAD_REQUEST", "value required")
             // Store the full JSON form so any value type round-trips.
-            val serialized = JSONObject.valueToString(params.get("value"))
+            val serialized = params.get("value").let { v ->
+                when (v) {
+                    is String, is Boolean, is Int, is Long, is Double, is JSONObject, is org.json.JSONArray -> v.toString()
+                    else -> throw BridgeError("BAD_REQUEST", "unsupported value type")
+                }
+            }
             if (serialized.length > SCRATCH_CAP) throw BridgeError("TOO_LARGE", "value exceeds 1 MB")
             db.moduleKvDao().put(
                 dev.wrey.app.data.db.ModuleKvEntity(moduleId, key, serialized, System.currentTimeMillis()),
