@@ -33,10 +33,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.wrey.app.R
-import dev.wrey.app.wrey
+import dev.wrey.app.WreyApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 private data class ModuleOpen(val entry: String?, val name: String, val cspMissing: Boolean)
 
@@ -47,7 +48,7 @@ private data class ModuleOpen(val entry: String?, val name: String, val cspMissi
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModuleScreen(moduleId: String, onBack: () -> Unit) {
-    val app = wrey
+    val app = WreyApp.instance
     val scope = rememberCoroutineScope()
     var info by remember { mutableStateOf(ModuleOpen(entry = null, name = "?", cspMissing = false)) }
     var reload by remember { mutableIntStateOf(0) }

@@ -38,7 +38,7 @@ import dev.wrey.app.R
 import dev.wrey.app.data.KeyValueStore
 import dev.wrey.app.net.NotConfiguredException
 import dev.wrey.app.sync.SyncEngine
-import dev.wrey.app.wrey
+import dev.wrey.app.WreyApp
 import dev.wrey.app.web.BuildInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -47,7 +47,7 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
-    val app = wrey
+    val app = WreyApp.instance
     val scope = rememberCoroutineScope()
 
     var serverUrl by remember { mutableStateOf("") }

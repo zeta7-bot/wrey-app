@@ -28,6 +28,10 @@ class AuthException : IOException("auth error (401)")
  */
 class WreyApi(private val kv: KeyValueStore) {
 
+    /** Interceptors run off-coroutine, so the base URL is cached and refreshed per call. */
+    @Volatile
+    private var cachedBaseUrl: String? = null
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -36,7 +40,7 @@ class WreyApi(private val kv: KeyValueStore) {
 
     private fun hostGuard(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val allowed = runCatching { baseUrl() }.getOrNull()?.let { runCatching { URI(it) }.getOrNull() }
+        val allowed = cachedBaseUrl?.let { runCatching { URI(it) }.getOrNull() }
         val ok = allowed != null &&
             request.url.host == allowed.host &&
             request.url.port == allowed.port &&
@@ -45,12 +49,16 @@ class WreyApi(private val kv: KeyValueStore) {
         return chain.proceed(request)
     }
 
-    fun baseUrl(): String {
+    /** Refresh the cached base URL; call at each public entry so Settings edits take effect. */
+    private suspend fun refreshBaseUrl(): String {
         val raw = kv.serverUrl() ?: throw NotConfiguredException()
         val trimmed = raw.trim().trimEnd('/')
         require(trimmed.startsWith("http://") || trimmed.startsWith("https://")) { "server URL must start with http:// or https://" }
+        cachedBaseUrl = trimmed
         return trimmed
     }
+
+    fun baseUrl(): String = cachedBaseUrl ?: throw NotConfiguredException()
 
     private suspend fun bearer(): String = kv.token() ?: throw NotConfiguredException()
 
@@ -68,6 +76,7 @@ class WreyApi(private val kv: KeyValueStore) {
 
     /** GET /api/health — unauthenticated; distinguishes "server absent" from "token wrong". */
     suspend fun health(): HealthResult {
+        refreshBaseUrl()
         val request = try {
             get("/api/health")
         } catch (err: IllegalArgumentException) {
@@ -85,6 +94,7 @@ class WreyApi(private val kv: KeyValueStore) {
 
     /** GET /api/patches?rev=N */
     suspend fun patches(since: Long): PatchesResponse {
+        refreshBaseUrl()
         val request = getAuthed("/api/patches?rev=$since")
         return call(request) { _, body ->
             val obj = JSONObject(body)
@@ -114,6 +124,7 @@ class WreyApi(private val kv: KeyValueStore) {
 
     /** GET /api/modules/:id/assets/:path — verifies sha256 of the body. Reads bytes, never String. */
     suspend fun asset(moduleId: String, path: String, expectedSha256: String): ByteArray {
+        refreshBaseUrl()
         val request = getAuthed("/api/modules/$moduleId/assets/$path")
         client.newCall(request).execute().use { resp ->
             if (resp.code == 401) throw AuthException()
@@ -127,6 +138,7 @@ class WreyApi(private val kv: KeyValueStore) {
 
     /** POST /api/records */
     suspend fun push(records: List<PushRecord>): PushResponse {
+        refreshBaseUrl()
         val payload = JSONObject().apply {
             put("deviceId", kv.deviceId())
             put("records", JSONArray().apply {
@@ -167,6 +179,7 @@ class WreyApi(private val kv: KeyValueStore) {
 
     /** GET /api/records?since=N */
     suspend fun pullRecords(since: Long): RecordsPage {
+        refreshBaseUrl()
         val request = getAuthed("/api/records?since=$since")
         return call(request) { _, body ->
             val obj = JSONObject(body)

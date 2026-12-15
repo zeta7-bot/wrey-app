@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,14 +40,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.wrey.app.R
 import dev.wrey.app.data.db.ModuleEntity
 import dev.wrey.app.sync.SyncEngine
-import dev.wrey.app.wrey
+import dev.wrey.app.WreyApp
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(onOpenModule: (String) -> Unit, onOpenSettings: () -> Unit) {
-    val app = wrey
+    val app = WreyApp.instance
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val modules by app.db.moduleDao().observeAll().collectAsState(initial = emptyList())
     var syncing by remember { mutableStateOf(false) }
@@ -108,7 +108,7 @@ fun HomeScreen(onOpenModule: (String) -> Unit, onOpenSettings: () -> Unit) {
 
 @Composable
 private fun ModuleRow(module: ModuleEntity, onClick: () -> Unit) {
-    val recordCount by wrey.db.recordDao().observeCount(module.id).collectAsStateWithLifecycle(initialValue = 0)
+    val recordCount by WreyApp.instance.db.recordDao().observeCount(module.id).collectAsStateWithLifecycle(initialValue = 0)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -117,7 +117,7 @@ private fun ModuleRow(module: ModuleEntity, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Outlined.Description,
+            imageVector = Icons.Outlined.Build,
             contentDescription = manifestName(module.manifestJson),
             modifier = Modifier.size(32.dp),
         )
@@ -140,7 +140,7 @@ private fun ModuleRow(module: ModuleEntity, onClick: () -> Unit) {
 
 @Composable
 fun SyncStatusIndicator(syncing: Boolean) {
-    val app = wrey
+    val app = WreyApp.instance
     val lastResult by app.db.appKvDao().observe(dev.wrey.app.data.KeyValueStore.K_LAST_SYNC_RESULT)
         .collectAsState(initial = null)
     val label = when {
