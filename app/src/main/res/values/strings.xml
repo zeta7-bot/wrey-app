@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wrey</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="sync_idle">Idle</string>
+    <string name="sync_syncing">Syncing…</string>
+    <string name="sync_offline">Offline</string>
+    <string name="sync_auth_error">Auth error</string>
+    <string name="sync_error">Sync error</string>
+    <string name="settings_server_url">Server URL</string>
+    <string name="settings_token">Sync token</string>
+    <string name="settings_sync_now">Sync now</string>
+    <string name="settings_last_sync">Last sync</string>
+    <string name="settings_reachability">Reachability</string>
+    <string name="settings_app_version">App version</string>
+    <string name="settings_installed_modules">Installed modules</string>
+    <string name="settings_reset_local_data">Reset local data</string>
+    <string name="settings_reset_confirm_hint">Type RESET to confirm</string>
+    <string name="home_empty">No modules yet.\nSet up a server to install some.</string>
+    <string name="home_set_up_server">Set up server</string>
+    <string name="module_error_title">Module failed to load</string>
+    <string name="module_error_retry">Retry</string>
+    <string name="module_error_disable">Disable module</string>
+    <string name="module_csp_missing">This module is missing its content security policy and was refused.</string>
+</resources>
