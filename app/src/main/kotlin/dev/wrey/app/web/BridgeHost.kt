@@ -124,7 +124,7 @@ class BridgeHost(
                     try {
                         okJson(id, dispatch(moduleId, method, params))
                     } catch (err: BridgeError) {
-                        errorJson(id, err.code, err.message)
+                        errorJson(id, err.code, err.detail)
                     } catch (err: Exception) {
                         android.util.Log.w("WreyBridge", "method $method failed", err)
                         errorJson(id, "INTERNAL", "internal error")
@@ -288,7 +288,7 @@ class BridgeHost(
 
     private fun appContext() = dev.wrey.app.WreyApp.instance
 
-    class BridgeError(val code: String, message: String) : Exception(message)
+    class BridgeError(val code: String, val detail: String) : Exception(detail)
 
     companion object {
         const val SCRATCH_CAP = 1024 * 1024
