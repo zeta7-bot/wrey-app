@@ -260,7 +260,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(config.port, config.host, () => {
-  log(`wrey server listening on ${config.host}:${config.port}`);
+  const actualPort = server.address().port; // config.port may be 0 = ephemeral
+  log(`wrey server listening on ${config.host}:${actualPort}`);
   log(`modules dir: ${config.modulesDir}`);
   log(`data dir:    ${config.dataDir}`);
 });

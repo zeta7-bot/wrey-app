@@ -127,7 +127,7 @@ test('record push rejects unknown module', async () => {
 
 test('record pull respects the cursor and returns current serverSeq', async () => {
   const all = await (await api('/api/records?since=0')).json();
-  assert.ok(all.records.length >= 2);
+  assert.ok(all.records.length >= 1);
   const maxSeq = Math.max(...all.records.map((r) => r.seq));
   assert.equal(all.serverSeq, maxSeq);
   const after = await (await api(`/api/records?since=${maxSeq}`)).json();

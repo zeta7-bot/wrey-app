@@ -4,7 +4,8 @@ import { randomToken, serverRoot } from './util.js';
 export function loadConfig(env = process.env) {
   const resolveFrom = (p, fallback) => (p ? path.resolve(serverRoot, p) : fallback);
   const port = Number(env.WREY_PORT || 8787);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  // 0 = ephemeral port (used by the integration tests).
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error(`Invalid WREY_PORT: ${env.WREY_PORT}`);
   }
   const config = {
