@@ -81,7 +81,6 @@ class SyncEngine(
             kv.setLastSyncResult("error: $detail")
             SyncResult.Failure(detail)
         }
-    }
 
     /** Push dirty records in batches of 200. Push failure does not block the pull. */
     private suspend fun pushDirty(warnings: MutableList<String>) {
