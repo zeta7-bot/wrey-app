@@ -8,7 +8,6 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import dev.wrey.app.data.AssetStore
 import dev.wrey.app.data.db.AppDatabase
-import dev.wrey.app.util.sha256Hex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -86,17 +85,26 @@ class BridgeHost(
                 val relPath = url.path?.removePrefix("/").orEmpty()
                 if (relPath.isEmpty()) return blockRequest()
                 val bytes = assets.readAll(moduleId, relPath) ?: return blockRequest()
-                val etag = "\"${sha256Hex(bytes)}\""
-                if (request.requestHeaders["If-None-Match"] == etag) {
-                    return WebResourceResponse(
-                        contentTypeFor(relPath).substringBefore(';'), "", 304, "Not Modified",
-                        mapOf("Cache-Control" to "no-cache"), ByteArrayInputStream(ByteArray(0)),
-                    )
+                val mime = contentTypeFor(relPath).substringBefore(';')
+                val baseHeaders = mapOf("Cache-Control" to "no-cache", "Accept-Ranges" to "bytes")
+                val rangeHeader = request.requestHeaders["Range"]
+                if (rangeHeader != null) {
+                    val m = Regex("bytes=(\\d*)-(\\d*)").find(rangeHeader)
+                    val start = m?.groupValues?.get(1)?.takeIf { it.isNotEmpty() }?.toInt() ?: 0
+                    val end = (m?.groupValues?.get(2)?.takeIf { it.isNotEmpty() }?.toInt() ?: (bytes.size - 1))
+                        .coerceAtMost(bytes.size - 1)
+                    if (start in 0..end) {
+                        return WebResourceResponse(
+                            mime, null, 206, "Partial Content",
+                            baseHeaders + mapOf(
+                                "Content-Range" to "bytes $start-$end/${bytes.size}",
+                                "Content-Length" to "${end - start + 1}",
+                            ),
+                            ByteArrayInputStream(bytes.slice(start..end).toByteArray()),
+                        )
+                    }
                 }
-                return WebResourceResponse(
-                    contentTypeFor(relPath).substringBefore(';'), "utf-8", 200, "OK",
-                    mapOf("Cache-Control" to "no-cache"), ByteArrayInputStream(bytes),
-                )
+                return WebResourceResponse(mime, "utf-8", 200, "OK", baseHeaders, ByteArrayInputStream(bytes))
             }
         }
 
