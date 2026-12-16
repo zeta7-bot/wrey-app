@@ -4,11 +4,11 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import dev.wrey.app.data.AssetStore
 import dev.wrey.app.data.db.AppDatabase
-import dev.wrey.app.util.sha256Hex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,13 +21,13 @@ import java.io.ByteArrayInputStream
 /**
  * Hosts one module WebView at a time.
  *
- * - Origin: custom scheme `wrey://<moduleId>/`, served by our own request interception.
+ * - Origin: https://<moduleId>.wrey.local/, served by WebViewAssetLoader.
  *   (Spec note: androidx WebViewAssetLoader only supports http/https targets, so the custom
  *   scheme is served manually here with identical security properties.)
  * - Bridge: WebViewCompat.addWebMessageListener scoped to the module origin — never
  *   addJavascriptInterface. Replies go through the ReplyProxy; the document-start shim
  *   forwards them to window.onWreyMessage(string), per the bridge plumbing contract.
- * - Network from the page is refused: any request whose origin is not `wrey://<moduleId>`
+ * - Network from the page is refused: any request outside the module origin is blocked.
  *   gets a 403-style empty response, on top of the module CSP.
  */
 class BridgeHost(
@@ -65,40 +65,51 @@ class BridgeHost(
     fun attach(webView: WebView, moduleId: String) {
         _activeModuleId = moduleId
         _title.value = null
-        val originRule = "wrey://$moduleId"
+        // Origin: https://<moduleId>.wrey.local, served by WebViewAssetLoader.
+        // (The spec's literal wrey:// custom scheme is not accepted by androidx origin-rule
+        // APIs — addWebMessageListener/addDocumentStartJavaScript validate schemes and
+        // crash otherwise, which is exactly the crash we hit. Per-module https subdomain
+        // gives identical isolation: one origin per module, no network, no shared state.)
+        val originHost = "$moduleId.wrey.local"
+        val origin = "https://$originHost"
+        val assetLoader = WebViewAssetLoader.Builder()
+            .setDomain(originHost)
+            .addPathHandler("/", WebViewAssetLoader.PathHandler { request ->
+                val relPath = request.url.path?.removePrefix("/").orEmpty()
+                if (relPath.isEmpty()) return@PathHandler blockRequest()
+                val bytes = assets.readAll(moduleId, relPath)
+                    ?: return@PathHandler blockRequest()
+                WebResourceResponse(
+                    contentTypeFor(relPath).substringBefore(';'),
+                    "utf-8",
+                    200,
+                    "OK",
+                    mapOf("Cache-Control" to "no-cache"),
+                    ByteArrayInputStream(bytes),
+                )
+            })
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
                 // Any navigation outside this module's origin is cancelled.
-                return !(url.scheme == "wrey" && url.host == moduleId)
+                return !(url.scheme == "https" && url.host == originHost)
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                val url = request.url
-                if (url.scheme != "wrey") return blockRequest()
-                if (url.host != moduleId) return blockRequest()
-                val relPath = url.path?.removePrefix("/") ?: return blockRequest()
-                if (relPath.isEmpty()) return blockRequest()
-                val bytes = assets.readAll(moduleId, relPath) ?: return blockRequest()
-                val contentType = contentTypeFor(relPath)
-                val etag = "\"${sha256Hex(bytes)}\""
-                val headers = mapOf("Access-Control-Allow-Origin" to "null", "Cache-Control" to "no-cache")
-                if (request.requestHeaders["If-None-Match"] == etag) {
-                    return WebResourceResponse(contentType.substringBefore(';'), "", 304, "Not Modified", headers, ByteArrayInputStream(ByteArray(0)))
-                }
-                return WebResourceResponse(contentType, "", 200, "OK", headers, ByteArrayInputStream(bytes))
+                // Module origin assets are served by the loader; everything else is blocked.
+                return assetLoader.shouldInterceptRequest(request) ?: blockRequest()
             }
         }
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(webView, SHIM_JS, setOf(originRule))
+            WebViewCompat.addDocumentStartJavaScript(webView, SHIM_JS, setOf(origin))
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(
                 webView,
                 "wreyBridge",
-                setOf(originRule),
+                setOf(origin),
                 { _, message, _sourceOrigin, isMainFrame, replyProxy ->
                     // Only main-frame module code may talk to the bridge.
                     if (!isMainFrame) return@addWebMessageListener

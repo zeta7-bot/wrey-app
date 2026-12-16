@@ -114,7 +114,7 @@ fun ModuleScreen(moduleId: String, onBack: () -> Unit) {
                         )
                         app.bridgeHost.configureSettings(this)
                         app.bridgeHost.attach(this, moduleId)
-                        loadUrl("wrey://$moduleId/${info.entry}")
+                        loadUrl("https://$moduleId.wrey.local/${info.entry}")
                     }
                 },
                 onRelease = { it.destroy() },
