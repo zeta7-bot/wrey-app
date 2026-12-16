@@ -4,7 +4,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import dev.wrey.app.data.AssetStore
@@ -72,22 +71,6 @@ class BridgeHost(
         // gives identical isolation: one origin per module, no network, no shared state.)
         val originHost = "$moduleId.wrey.local"
         val origin = "https://$originHost"
-        val assetLoader = WebViewAssetLoader.Builder()
-            .setDomain(originHost)
-            .addPathHandler("/", WebViewAssetLoader.PathHandler { request ->
-                val relPath = request.url.path?.removePrefix("/").orEmpty()
-                if (relPath.isEmpty()) return@PathHandler blockRequest()
-                val bytes = assets.readAll(moduleId, relPath)
-                    ?: return@PathHandler blockRequest()
-                WebResourceResponse(
-                    contentTypeFor(relPath).substringBefore(';'),
-                    "utf-8",
-                    200,
-                    "OK",
-                    mapOf("Cache-Control" to "no-cache"),
-                    ByteArrayInputStream(bytes),
-                )
-            })
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -97,8 +80,22 @@ class BridgeHost(
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                // Module origin assets are served by the loader; everything else is blocked.
-                return assetLoader.shouldInterceptRequest(request) ?: blockRequest()
+                val url = request.url
+                if (url.scheme != "https" || url.host != originHost) return blockRequest()
+                val relPath = url.path?.removePrefix("/").orEmpty()
+                if (relPath.isEmpty()) return blockRequest()
+                val bytes = assets.readAll(moduleId, relPath) ?: return blockRequest()
+                val etag = "\"${sha256Hex(bytes)}\""
+                if (request.requestHeaders["If-None-Match"] == etag) {
+                    return WebResourceResponse(
+                        contentTypeFor(relPath).substringBefore(';'), "", 304, "Not Modified",
+                        mapOf("Cache-Control" to "no-cache"), ByteArrayInputStream(ByteArray(0)),
+                    )
+                }
+                return WebResourceResponse(
+                    contentTypeFor(relPath).substringBefore(';'), "utf-8", 200, "OK",
+                    mapOf("Cache-Control" to "no-cache"), ByteArrayInputStream(bytes),
+                )
             }
         }
 
