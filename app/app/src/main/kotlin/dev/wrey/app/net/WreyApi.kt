@@ -67,7 +67,7 @@ class WreyApi(private val kv: KeyValueStore) {
     private fun get(path: String) = Request.Builder().url(baseUrl() + path).build()
     private suspend fun getAuthed(path: String) = Request.Builder().url(baseUrl() + path).header("Authorization", "Bearer ${bearer()}").build()
 
-    private suspend fun call(request: Request, parse: (code: Int, body: String) -> T): T = withContext(Dispatchers.IO) {
+    private suspend fun <T> call(request: Request, parse: (code: Int, body: String) -> T): T = withContext(Dispatchers.IO) {
         client.newCall(request).execute().use { resp ->
             val body = resp.body?.string().orEmpty()
             if (resp.code == 401) throw AuthException()
