@@ -12,6 +12,8 @@ import dev.wrey.app.net.NotConfiguredException
 import dev.wrey.app.net.Patch
 import dev.wrey.app.net.PushRecord
 import dev.wrey.app.net.WreyApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /**
@@ -36,7 +38,14 @@ class SyncEngine(
     suspend fun sync(): SyncResult {
         val startedAt = System.currentTimeMillis()
         val warnings = mutableListOf<String>()
-        return try {
+        // Run the whole cycle off the caller's thread: "Sync now" fires this from the UI
+        // scope, and neither OkHttp nor disk I/O belongs there.
+        return withContext(Dispatchers.IO) {
+            runSync(startedAt, warnings)
+        }
+    }
+
+    private suspend fun runSync(startedAt: Long, warnings: MutableList<String>): SyncResult = try {
             pushDirty(warnings)
             applyPatches(warnings)
             pullRecords()

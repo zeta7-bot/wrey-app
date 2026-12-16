@@ -8,6 +8,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -65,12 +67,12 @@ class WreyApi(private val kv: KeyValueStore) {
     private fun get(path: String) = Request.Builder().url(baseUrl() + path).build()
     private suspend fun getAuthed(path: String) = Request.Builder().url(baseUrl() + path).header("Authorization", "Bearer ${bearer()}").build()
 
-    private inline fun <T> call(request: Request, parse: (code: Int, body: String) -> T): T {
+    private suspend fun call(request: Request, parse: (code: Int, body: String) -> T): T = withContext(Dispatchers.IO) {
         client.newCall(request).execute().use { resp ->
             val body = resp.body?.string().orEmpty()
             if (resp.code == 401) throw AuthException()
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}: ${body.take(200)}")
-            return parse(resp.code, body)
+            parse(resp.code, body)
         }
     }
 
@@ -126,13 +128,15 @@ class WreyApi(private val kv: KeyValueStore) {
     suspend fun asset(moduleId: String, path: String, expectedSha256: String): ByteArray {
         refreshBaseUrl()
         val request = getAuthed("/api/modules/$moduleId/assets/$path")
-        client.newCall(request).execute().use { resp ->
-            if (resp.code == 401) throw AuthException()
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code} fetching asset $path")
-            val bytes = resp.body?.bytes() ?: ByteArray(0)
-            val actual = sha256Hex(bytes)
-            if (actual != expectedSha256) throw IOException("asset sha256 mismatch for $path (want $expectedSha256 got $actual)")
-            return bytes
+        return withContext(Dispatchers.IO) {
+            client.newCall(request).execute().use { resp ->
+                if (resp.code == 401) throw AuthException()
+                if (!resp.isSuccessful) throw IOException("HTTP ${resp.code} fetching asset $path")
+                val bytes = resp.body?.bytes() ?: ByteArray(0)
+                val actual = sha256Hex(bytes)
+                if (actual != expectedSha256) throw IOException("asset sha256 mismatch for $path (want $expectedSha256 got $actual)")
+                bytes
+            }
         }
     }
 
