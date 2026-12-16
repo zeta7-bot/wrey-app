@@ -8,6 +8,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import dev.wrey.app.data.AssetStore
 import dev.wrey.app.data.db.AppDatabase
+import dev.wrey.app.util.sha256Hex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
